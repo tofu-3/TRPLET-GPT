@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Tripel GPT</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #080b12;
+      --surface: #0f1420;
+      --surface2: #141927;
+      --border: #1e2535;
+      --border2: #252d40;
+      --text: #e2e8f0;
+      --text2: #8892a4;
+      --text3: #4a5568;
+      --claude: #f59e0b;
+      --gpt: #10b981;
+      --gemini: #818cf8;
+      --consensus: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Header */
+    header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(8,11,18,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .logo-ring {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #f59e0b, #818cf8);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; flex-shrink: 0;
+    }
+    .header-text .app-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 17px; color: #f0f4ff; letter-spacing: 0.02em;
+    }
+    .header-text .app-sub {
+      font-size: 10px; color: var(--text3); letter-spacing: 0.12em; text-transform: uppercase;
+    }
+    .header-badges {
+      margin-left: auto; display: flex; gap: 6px; align-items: center;
+    }
+    .badge {
+      width: 26px; height: 26px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 700;
+    }
+    .new-chat-btn {
+      background: var(--surface2); border: 1px solid var(--border2);
+      border-radius: 10px; padding: 6px 12px; color: var(--text2);
+      font-size: 12px; font-family: inherit; cursor: pointer;
+      display: flex; align-items: center; gap: 5px;
+      transition: all 0.2s; white-space: nowrap; margin-left: 8px;
+    }
+    .new-chat-btn:hover { border-color: var(--gemini); color: var(--text); }
+
+    /* Main layout */
+    .container { max-width: 720px; margin: 0 auto; padding: 0 16px 140px; }
+
+    /* Hero (shown before first question) */
+    #hero {
+      text-align: center; padding: 60px 20px 40px;
+    }
+    .hero-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(28px, 6vw, 42px);
+      line-height: 1.2;
+      background: linear-gradient(135deg, #f59e0b, #818cf8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 12px;
+    }
+    .hero-sub { font-size: 15px; color: var(--text2); max-width: 400px; margin: 0 auto 36px; line-height: 1.6; }
+    .hero-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .hero-chip {
+      background: var(--surface); border: 1px solid var(--border2);
+      border-radius: 20px; padding: 8px 16px; font-size: 13px;
+      color: var(--text2); cursor: pointer; font-family: inherit;
+      transition: all 0.2s;
+    }
+    .hero-chip:hover { border-color: var(--gemini); color: var(--text); transform: translateY(-1px); }
+
+    /* Conversation history */
+    #history { display: flex; flex-direction: column; gap: 32px; padding-top: 24px; }
+
+    /* Single debate entry */
+    .debate-entry { display: flex; flex-direction: column; gap: 12px; }
+
+    .q-bubble {
+      align-self: flex-end; max-width: 85%;
+      background: linear-gradient(135deg, #1a2040, #141927);
+      border: 1px solid #2a3355;
+      border-radius: 18px 18px 4px 18px;
+      padding: 12px 16px;
+      font-size: 15px; line-height: 1.5; color: #dde4f5;
+    }
+
+    .round-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden;
+      animation: slideUp 0.4s ease;
+    }
+    .round-card-header {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--surface2);
+    }
+    .round-tag { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; }
+    .round-desc { font-size: 10px; color: var(--text3); }
+    .round-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+
+    .ai-row { display: flex; gap: 12px; align-items: flex-start; }
+    .ai-icon {
+      width: 32px; height: 32px; border-radius: 10px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; margin-top: 1px;
+    }
+    .ai-content { flex: 1; }
+    .ai-label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; margin-bottom: 4px; }
+    .ai-role { font-weight: 400; color: var(--text3); }
+    .ai-text { font-size: 14px; line-height: 1.7; color: #c8d0e0; }
+
+    .consensus-card {
+      background: linear-gradient(135deg, #0a1f12, #0c1220);
+      border: 1px solid #1a3d2a;
+      border-radius: 16px; padding: 20px;
+      animation: slideUp 0.4s ease;
+    }
+    .consensus-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .consensus-icon {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: linear-gradient(135deg, #10b981, #818cf8);
+      display: flex; align-items: center; justify-content: center; font-size: 14px;
+    }
+    .consensus-label { font-size: 12px; font-weight: 700; color: var(--consensus); letter-spacing: 0.08em; }
+    .consensus-sub { font-size: 10px; color: #2d7a50; }
+    .consensus-text { font-size: 15px; line-height: 1.75; color: #b8e8cc; }
+
+    /* Divider between debates */
+    .debate-divider {
+      border: none; border-top: 1px solid var(--border);
+      margin: 8px 0;
+    }
+
+    /* History pills */
+    .history-pills {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      padding: 16px 0 8px;
+    }
+    .history-pills-label { font-size: 10px; color: var(--text3); letter-spacing: 0.1em; margin-bottom: 8px; }
+    .h-pill {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 14px; padding: 5px 12px; font-size: 12px;
+      color: var(--text2); cursor: pointer; font-family: inherit;
+      transition: all 0.15s; max-width: 220px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .h-pill:hover { border-color: var(--claude); color: var(--text); }
+
+    /* Loading */
+    .loading-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 24px 20px;
+      display: flex; align-items: center; gap: 14px;
+    }
+    .spinner {
+      width: 20px; height: 20px; border-radius: 50%;
+      border: 2px solid var(--border2);
+      border-top-color: var(--gemini);
+      animation: spin 0.8s linear infinite; flex-shrink: 0;
+    }
+    .loading-text { font-size: 14px; color: var(--text2); }
+    .loading-dots::after {
+      content: ''; animation: dots 1.5s steps(4, end) infinite;
+    }
+    @keyframes dots { 0%,20%{content:'.'} 40%{content:'..'} 60%,100%{content:'...'} }
+
+    /* Error */
+    .error-card {
+      background: #1a0a0a; border: 1px solid #3d1515;
+      border-radius: 12px; padding: 16px;
+      font-size: 14px; color: #f87171;
+    }
+
+    /* Bottom input bar */
+    .bottom-bar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(8,11,18,0.95);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border);
+      padding: 12px 16px;
+      z-index: 50;
+    }
+    .bottom-bar-inner {
+      max-width: 720px; margin: 0 auto;
+      display: flex; gap: 10px; align-items: center;
+    }
+    .input-wrap {
+      flex: 1; position: relative;
+    }
+    .main-input {
+      width: 100%; background: var(--surface2);
+      border: 1px solid var(--border2);
+      border-radius: 14px; padding: 13px 50px 13px 16px;
+      color: var(--text); font-size: 15px; font-family: inherit;
+      outline: none; transition: border-color 0.2s;
+    }
+    .main-input:focus { border-color: var(--gemini); }
+    .main-input::placeholder { color: var(--text3); }
+    .send-btn {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--claude), var(--gemini));
+      border: none; cursor: pointer; font-size: 15px;
+      display: flex; align-items: center; justify-content: center;
+      transition: opacity 0.2s;
+    }
+    .send-btn:disabled { opacity: 0.3; cursor: default; }
+    .char-count { font-size: 10px; color: var(--text3); white-space: nowrap; }
+
+    @keyframes slideUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Mobile tweaks */
+    @media (max-width: 500px) {
+      header { padding: 12px 16px; }
+      .hero-title { font-size: 26px; }
+      .q-bubble { max-width: 95%; font-size: 14px; }
+      .ai-text { font-size: 13px; }
+      .consensus-text { font-size: 14px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-ring">⚡</div>
+  <div class="header-text">
+    <div class="app-name">Tripel GPT</div>
+    <div class="app-sub">Multi-AI Debate</div>
+  </div>
+  <div class="header-badges">
+    <div class="badge" style="background:#1c1408;border:1.5px solid var(--claude);color:var(--claude)">C</div>
+    <div class="badge" style="background:#081a12;border:1.5px solid var(--gpt);color:var(--gpt)">G</div>
+    <div class="badge" style="background:#10101e;border:1.5px solid var(--gemini);color:var(--gemini)">✦</div>
+    <button class="new-chat-btn" onclick="newChat()">✏️ Neu</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- Hero -->
+  <div id="hero">
+    <div class="hero-title">IF YK,<br>YK.</div>
+    <p class="hero-sub">Claude, ChatGPT und Gemini debattieren deine Frage — und kommen gemeinsam zum besten Fazit.</p>
+    <div class="hero-chips">
+      <button class="hero-chip" onclick="setQ('Ist Kernenergie Teil der Lösung für den Klimawandel?')">☢️ Kernenergie & Klima</button>
+      <button class="hero-chip" onclick="setQ('Wird KI die meisten Jobs ersetzen?')">🤖 KI & Jobs</button>
+      <button class="hero-chip" onclick="setQ('War Einstein wirklich schlecht in der Schule?')">🧠 Einstein Mythos</button>
+      <button class="hero-chip" onclick="setQ('Ist ein bedingungsloses Grundeinkommen sinnvoll?')">💰 Grundeinkommen</button>
+    </div>
+  </div>
+
+  <!-- Conversation -->
+  <div id="history"></div>
+
+  <!-- History pills -->
+  <div id="pillsWrap" style="display:none">
+    <div class="history-pills-label">FRÜHERE FRAGEN</div>
+    <div class="history-pills" id="pills"></div>
+  </div>
+</div>
+
+<!-- Bottom bar -->
+<div class="bottom-bar">
+  <div class="bottom-bar-inner">
+    <div class="input-wrap">
+      <input class="main-input" id="qInput" placeholder="Stell eine Frage..." maxlength="300" />
+      <button class="send-btn" id="sendBtn" onclick="submit()">▶</button>
+    </div>
+    <span class="char-count" id="charCount">0/300</span>
+  </div>
+</div>
+
+<script>
+const PERSONAS = [
+  { id:'claude', name:'Claude', role:'Nuancen & Kritik', color:'#f59e0b', bg:'#1c1408' },
+  { id:'gpt',    name:'ChatGPT', role:'Struktur & Konsens', color:'#10b981', bg:'#081a12' },
+  { id:'gemini', name:'Gemini', role:'Fakten & Recherche', color:'#818cf8', bg:'#10101e' },
+];
+
+let debateHistory = JSON.parse(localStorage.getItem('tripel_history') || '[]');
+let isLoading = false;
+
+// Render saved history on load
+debateHistory.forEach(d => renderDebate(d, false));
+if (debateHistory.length > 0) {
+  document.getElementById('hero').style.display = 'none';
+  updatePills();
+}
+
+// Input counter
+document.getElementById('qInput').addEventListener('input', e => {
+  document.getElementById('charCount').textContent = e.target.value.length + '/300';
+});
+document.getElementById('qInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
+});
+
+function setQ(q) {
+  document.getElementById('qInput').value = q;
+  document.getElementById('charCount').textContent = q.length + '/300';
+  document.getElementById('qInput').focus();
+}
+
+async function submit() {
+  const q = document.getElementById('qInput').value.trim();
+  if (!q || isLoading) return;
+  isLoading = true;
+
+  const btn = document.getElementById('sendBtn');
+  btn.disabled = true;
+  document.getElementById('qInput').value = '';
+  document.getElementById('charCount').textContent = '0/300';
+  document.getElementById('hero').style.display = 'none';
+
+  // Add divider if not first
+  const hist = document.getElementById('history');
+  if (hist.children.length > 0) {
+    hist.innerHTML += '<hr class="debate-divider">';
+  }
+
+  // Question bubble
+  const entryId = 'entry_' + Date.now();
+  hist.innerHTML += `<div class="debate-entry" id="${entryId}">
+    <div class="q-bubble">${escHtml(q)}</div>
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <div class="loading-text">KIs debattieren<span class="loading-dots"></span></div>
+    </div>
+  </div>`;
+  scrollBottom();
+
+  try {
+    // Send last 3 debates as context
+    const historyContext = debateHistory.slice(0, 3).map(d => ({
+      q: d.q,
+      consensus: d.data.consensus
+    }));
+
+    const res = await fetch('/api/debate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: q, history: historyContext })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    // Save to history
+    const entry = { q, data, id: entryId, ts: Date.now() };
+    debateHistory.unshift(entry);
+    if (debateHistory.length > 20) debateHistory.pop();
+    localStorage.setItem('tripel_history', JSON.stringify(debateHistory));
+
+    // Replace loading with results
+    const entryEl = document.getElementById(entryId);
+    entryEl.innerHTML = `<div class="q-bubble">${escHtml(q)}</div>`;
+    appendDebateCards(entryEl, data);
+    updatePills();
+    scrollBottom();
+
+  } catch(e) {
+    const entryEl = document.getElementById(entryId);
+    entryEl.querySelector('.loading-card').outerHTML = `<div class="error-card">⚠️ Fehler: ${e.message}</div>`;
+  } finally {
+    isLoading = false;
+    btn.disabled = false;
+    document.getElementById('qInput').focus();
+  }
+}
+
+function renderDebate(entry, scroll) {
+  const hist = document.getElementById('history');
+  if (hist.children.length > 0) hist.innerHTML += '<hr class="debate-divider">';
+  const div = document.createElement('div');
+  div.className = 'debate-entry';
+  div.id = entry.id;
+  div.innerHTML = `<div class="q-bubble">${escHtml(entry.q)}</div>`;
+  appendDebateCards(div, entry.data);
+  hist.appendChild(div);
+  if (scroll) scrollBottom();
+}
+
+function appendDebateCards(container, data) {
+  // Round 1
+  const r1 = buildRound('RUNDE 1', 'Erste Einschätzungen', data.round1, '#f59e0b');
+  container.appendChild(r1);
+  // Round 2
+  setTimeout(() => {
+    const r2 = buildRound('RUNDE 2', 'Kritik & Ergänzungen', data.round2, '#818cf8');
+    container.appendChild(r2);
+    // Consensus
+    setTimeout(() => {
+      const c = buildConsensus(data.consensus);
+      container.appendChild(c);
+      scrollBottom();
+    }, 400);
+  }, 400);
+}
+
+function buildRound(tag, desc, data, color) {
+  const rows = PERSONAS.map(p => `
+    <div class="ai-row">
+      <div class="ai-icon" style="background:${p.bg};border:1.5px solid ${p.color};color:${p.color}">${p.name[0]}</div>
+      <div class="ai-content">
+        <div class="ai-label" style="color:${p.color}">${p.name} <span class="ai-role">· ${p.role}</span></div>
+        <div class="ai-text">${escHtml(data[p.id] || '')}</div>
+      </div>
+    </div>`).join('');
+
+  const div = document.createElement('div');
+  div.className = 'round-card';
+  div.innerHTML = `
+    <div class="round-card-header">
+      <span class="round-tag" style="color:${color}">${tag}</span>
+      <span class="round-desc">${desc}</span>
+    </div>
+    <div class="round-body">${rows}</div>`;
+  return div;
+}
+
+function buildConsensus(text) {
+  const div = document.createElement('div');
+  div.className = 'consensus-card';
+  div.innerHTML = `
+    <div class="consensus-head">
+      <div class="consensus-icon">✓</div>
+      <div>
+        <div class="consensus-label">KOLLEKTIVES FAZIT</div>
+        <div class="consensus-sub">Fact-gecheckt · Konsensfähig</div>
+      </div>
+    </div>
+    <div class="consensus-text">${escHtml(text)}</div>`;
+  return div;
+}
+
+function updatePills() {
+  const wrap = document.getElementById('pillsWrap');
+  const pills = document.getElementById('pills');
+  if (debateHistory.length === 0) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  pills.innerHTML = debateHistory.slice(0, 8).map(d =>
+    `<button class="h-pill" title="${escHtml(d.q)}" onclick="scrollToEntry('${d.id}')">↩ ${escHtml(d.q)}</button>`
+  ).join('');
+}
+
+function scrollToEntry(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function scrollBottom() {
+  window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+}
+
+function newChat() {
+  if (debateHistory.length === 0) return;
+  const confirmed = confirm('Neues Gespräch starten? Dein Verlauf bleibt gespeichert.');
+  if (!confirmed) return;
+  document.getElementById('history').innerHTML = '';
+  document.getElementById('pillsWrap').style.display = 'none';
+  document.getElementById('hero').style.display = 'block';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.getElementById('qInput').focus();
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
